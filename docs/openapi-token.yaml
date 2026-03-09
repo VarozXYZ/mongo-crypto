@@ -1,0 +1,212 @@
+openapi: 3.0.3
+info:
+  title: Mongo Crypto API - Token CRUD
+  version: 1.0.0
+  description: |
+    Especificacion OpenAPI para operaciones CRUD del modelo Token.
+    El esquema se simplifica a 5 campos principales del modelo.
+servers:
+  - url: http://localhost:3000
+    description: Local
+
+tags:
+  - name: Tokens
+    description: Operaciones CRUD de tokens
+
+paths:
+  /api/tokens:
+    post:
+      tags: [Tokens]
+      summary: Crear token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenCreateInput'
+            examples:
+              ejemplo:
+                value:
+                  symbol: BTC
+                  name: Bitcoin
+                  blockchain: Other
+                  riskLevel: LOW
+                  decimals: 8
+      responses:
+        '201':
+          description: Token creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: Error de validacion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags: [Tokens]
+      summary: Listar tokens
+      responses:
+        '200':
+          description: Lista de tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TokenResponse'
+
+  /api/tokens/{id}:
+    get:
+      tags: [Tokens]
+      summary: Obtener token por ID
+      parameters:
+        - $ref: '#/components/parameters/TokenId'
+      responses:
+        '200':
+          description: Token encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '404':
+          description: Token no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+    put:
+      tags: [Tokens]
+      summary: Actualizar token por ID
+      parameters:
+        - $ref: '#/components/parameters/TokenId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenUpdateInput'
+            examples:
+              ejemplo:
+                value:
+                  symbol: BTC
+                  name: Bitcoin
+                  blockchain: Other
+                  riskLevel: MEDIUM
+                  decimals: 8
+      responses:
+        '200':
+          description: Token actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '400':
+          description: Error de validacion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Token no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+    delete:
+      tags: [Tokens]
+      summary: Eliminar token por ID
+      parameters:
+        - $ref: '#/components/parameters/TokenId'
+      responses:
+        '200':
+          description: Token eliminado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '404':
+          description: Token no encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+components:
+  parameters:
+    TokenId:
+      name: id
+      in: path
+      required: true
+      description: ObjectId de MongoDB
+      schema:
+        type: string
+        pattern: '^[a-fA-F0-9]{24}$'
+
+  schemas:
+    TokenBase:
+      type: object
+      properties:
+        symbol:
+          type: string
+          description: Simbolo en mayusculas
+          minLength: 2
+          maxLength: 12
+          pattern: '^[A-Z0-9]+$'
+        name:
+          type: string
+          minLength: 2
+          maxLength: 60
+        blockchain:
+          type: string
+          enum: [Ethereum, Solana, BSC, Polygon, Arbitrum, Other]
+        riskLevel:
+          type: string
+          enum: [LOW, MEDIUM, HIGH]
+          default: MEDIUM
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 30
+
+    TokenCreateInput:
+      allOf:
+        - $ref: '#/components/schemas/TokenBase'
+        - type: object
+          required: [symbol, name, blockchain, decimals]
+
+    TokenUpdateInput:
+      allOf:
+        - $ref: '#/components/schemas/TokenBase'
+
+    TokenResponse:
+      allOf:
+        - $ref: '#/components/schemas/TokenBase'
+        - type: object
+          properties:
+            _id:
+              type: string
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    MessageResponse:
+      type: object
+      properties:
+        message:
+          type: string
+      required: [message]
+
+    ErrorResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties: true
