@@ -1,23 +1,110 @@
 openapi: 3.0.3
 info:
-  title: Mongo Crypto API - Token CRUD
+  title: Mongo Crypto API - Token CRUD + JWT
   version: 1.0.0
   description: |
-    Especificacion OpenAPI para operaciones CRUD del modelo Token.
-    El esquema se simplifica a 5 campos principales del modelo.
+    Especificacion OpenAPI para operaciones CRUD del modelo Token y autenticacion JWT.
+    Las operaciones de escritura de tokens requieren un usuario con rol admin.
 servers:
   - url: http://localhost:3000
     description: Local
 
 tags:
+  - name: Auth
+    description: Registro, inicio de sesion y refresco de JWT
   - name: Tokens
     description: Operaciones CRUD de tokens
 
 paths:
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      summary: Registrar usuario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterInput'
+            examples:
+              admin:
+                value:
+                  username: admin
+                  password: secreto123
+                  roles: [admin]
+      responses:
+        '201':
+          description: Usuario registrado y tokens generados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthRegisterResponse'
+        '400':
+          description: Error de validacion o usuario duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      summary: Iniciar sesion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginInput'
+            examples:
+              admin:
+                value:
+                  username: admin
+                  password: secreto123
+      responses:
+        '200':
+          description: Tokens generados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+        '401':
+          description: Credenciales incorrectas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
+  /api/auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Refrescar token JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+      responses:
+        '200':
+          description: Nueva pareja de tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthTokensResponse'
+        '401':
+          description: Refresh token invalido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+
   /api/tokens:
     post:
       tags: [Tokens]
       summary: Crear token
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -45,6 +132,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Token no proporcionado, invalido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '403':
+          description: El usuario no tiene rol admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
     get:
       tags: [Tokens]
       summary: Listar tokens
@@ -80,6 +179,8 @@ paths:
     put:
       tags: [Tokens]
       summary: Actualizar token por ID
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/TokenId'
       requestBody:
@@ -115,9 +216,23 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
+        '401':
+          description: Token no proporcionado, invalido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '403':
+          description: El usuario no tiene rol admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
     delete:
       tags: [Tokens]
       summary: Eliminar token por ID
+      security:
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/TokenId'
       responses:
@@ -133,8 +248,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
+        '401':
+          description: Token no proporcionado, invalido o expirado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '403':
+          description: El usuario no tiene rol admin
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   parameters:
     TokenId:
       name: id
@@ -146,6 +279,75 @@ components:
         pattern: '^[a-fA-F0-9]{24}$'
 
   schemas:
+    RegisterInput:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 2
+          maxLength: 30
+        password:
+          type: string
+          minLength: 6
+        roles:
+          type: array
+          items:
+            type: string
+            enum: [user, admin]
+          default: [user]
+
+    LoginInput:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+
+    RefreshInput:
+      type: object
+      required: [refresh]
+      properties:
+        refresh:
+          type: string
+
+    UserResponse:
+      type: object
+      properties:
+        _id:
+          type: string
+        username:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    AuthTokensResponse:
+      type: object
+      properties:
+        access:
+          type: string
+        refresh:
+          type: string
+      required: [access, refresh]
+
+    AuthRegisterResponse:
+      allOf:
+        - $ref: '#/components/schemas/AuthTokensResponse'
+        - type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/UserResponse'
+
     TokenBase:
       type: object
       properties:
